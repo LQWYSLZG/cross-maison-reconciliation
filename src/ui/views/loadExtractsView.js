@@ -2,6 +2,8 @@
 // Load Extracts view (route "#load"). Single upload panel, auto format detect.
 // Exports render(container, state, handlers). Req 17.2.
 
+import { TESTING_FILE_CSV } from "../../seed/testingFile.js";
+
 let lastLoad = null;
 
 function looksLikeFinanceExport(csvText) {
@@ -36,9 +38,19 @@ export function render(container, state, handlers) {
   dropzone.appendChild(fileInput);
   form.appendChild(dropzone);
 
+  const actions = el("div", { class: "upload-actions" });
   const loadBtn = el("button", { type: "submit", class: "btn btn--primary btn-load", text: "Load file" });
   loadBtn.disabled = true;
-  form.appendChild(loadBtn);
+  actions.appendChild(loadBtn);
+  // One-click demo: load the bundled LVMH finance testing dataset. Works
+  // anywhere (including GitHub Pages) with no file on the users machine.
+  const demoBtn = el("button", { type: "button", class: "btn btn-load-demo", text: "Load Testing File" });
+  demoBtn.addEventListener("click", () => {
+    error.hidden = true;
+    dispatchLoad(handlers, TESTING_FILE_CSV, section);
+  });
+  actions.appendChild(demoBtn);
+  form.appendChild(actions);
   const error = el("p", { class: "form-error", text: "" });
   error.hidden = true;
   form.appendChild(error);

@@ -1,13 +1,9 @@
 // Integration: exception resolution paths (override + mapping) and derived counts.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
 import { useInMemoryBackend, resetAll, seedIfEmpty } from "../src/store/browserStore.js";
 import * as ctl from "../src/ui/appController.js";
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const CSV = readFileSync(join(ROOT, "LVMH_Finance_Approved_Transactions.csv"), "utf8");
+import { TESTING_FILE_CSV as CSV } from "../src/seed/testingFile.js";
 
 test("override and mapping both clear exceptions; counts stay derived", () => {
   useInMemoryBackend(); resetAll(); seedIfEmpty({ mappingTable: [] });
