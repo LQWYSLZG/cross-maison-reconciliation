@@ -102,6 +102,10 @@ const state = {
   seedExtractMeta: [],
   /** The current hash route. */
   currentRoute: DEFAULT_ROUTE,
+  /** Agent governance: whether the automated agent is allowed to act. */
+  agentActive: true,
+  /** Agent activity log: every automated action with its evidence. */
+  agentLog: [],
 };
 
 /**
@@ -111,6 +115,47 @@ const state = {
 export function getState() {
   return state;
 }
+
+// ---------------------------------------------------------------------------
+// Agent governance: activity log + Finance Controls kill-switch.
+// ---------------------------------------------------------------------------
+
+// Record one automated agent action with its evidence (append-only feed).
+export function logAgentAction(action, target, outcome, evidence) {
+  const entry = {
+    id: "agent-" + (state.agentLog.length + 1),
+    timestamp: new Date().toISOString(),
+    action: action,
+    target: target || null,
+    outcome: outcome || null,
+    evidence: evidence || null,
+  };
+  state.agentLog = [...state.agentLog, entry];
+  save(KEYS.agentLog, state.agentLog);
+  return entry;
+}
+
+// Finance Controls: stop the agent. Automated processing is blocked until
+// resumed; the stop itself is logged as evidence.
+export function stopAgent(reason) {
+  state.agentActive = false;
+  state.meta = { ...state.meta, agentActive: false };
+  save(KEYS.meta, state.meta);
+  logAgentAction("AGENT_STOPPED", null, "Agent halted by Finance Controls", reason || "Manual stop");
+  refreshViews(["#load"]);
+  return { ok: true, agentActive: false };
+}
+
+// Finance Controls: resume the agent.
+export function resumeAgent() {
+  state.agentActive = true;
+  state.meta = { ...state.meta, agentActive: true };
+  save(KEYS.meta, state.meta);
+  logAgentAction("AGENT_RESUMED", null, "Agent resumed by Finance Controls", null);
+  return { ok: true, agentActive: true };
+}
+
+export function isAgentActive() { return state.agentActive !== false; }
 
 // ---------------------------------------------------------------------------
 // State persistence helpers.
@@ -128,6 +173,8 @@ function restoreState() {
   state.consolidated = load(KEYS.consolidated, []);
   state.auditTrail = load(KEYS.auditTrail, []);
   state.meta = { ...defaultMeta(), ...load(KEYS.meta, {}) };
+  state.agentLog = load(KEYS.agentLog, []);
+  state.agentActive = state.meta.agentActive !== false;
 }
 
 /**
@@ -481,8 +528,21 @@ export function loadFinanceExtract(csvText) {
     for (const record of records) {
       const approved = findApprovedMapping(record, state.mappingTable);
       const cleanFinance = !record.financeExceptionReason;
+      const tgt = (record.maisonId || "") + " / " + (record.supplierCode || "") + " / " + (record.invoiceRef || record.processingId || "");
+      // Finance Controls kill-switch: when the agent is stopped it may not
+      // auto-approve anything; every record is held for human review.
+      if (!isAgentActive()) {
+        const held = makeExceptionEntry(record, record.financeExceptionReason || ExceptionReason.NO_MAPPING, { note: "Held: agent stopped by Finance Controls" });
+        held.status = "on_hold_for_correction";
+        held.rejectionReason = "Agent stopped; awaiting human review";
+        adviseEntry(held);
+        exceptions.push(held);
+        logAgentAction("BLOCKED", tgt, "Held for human review", "Agent stopped by Finance Controls");
+        continue;
+      }
       if (approved && cleanFinance) {
         passed.push(normalizeRecord(record, approved));
+        logAgentAction("AUTO_NORMALIZE", tgt, "Auto-consolidated", "Matched approved mapping " + approved.lvmhSupplierId + "; RPA first pass MATCHED");
       } else {
         const reason = record.financeExceptionReason || ExceptionReason.NO_MAPPING;
         const exc = makeExceptionEntry(record, reason, {
@@ -494,6 +554,7 @@ export function loadFinanceExtract(csvText) {
         });
         adviseEntry(exc);
         exceptions.push(exc);
+        logAgentAction("ROUTE_TO_REVIEW", (record.maisonId || "") + " / " + (record.supplierCode || ""), "Routed to Exception Queue", "Reason: " + reason + (record.financeReviewNotes ? "; " + record.financeReviewNotes : ""));
       }
     }
     const consolidatedRecords = tag(consolidate(passed), "auto");

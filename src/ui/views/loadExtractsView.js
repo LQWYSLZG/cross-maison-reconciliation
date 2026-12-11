@@ -44,7 +44,7 @@ export function render(container, state, handlers) {
   actions.appendChild(loadBtn);
   // One-click demo: load the bundled LVMH finance testing dataset. Works
   // anywhere (including GitHub Pages) with no file on the users machine.
-  const demoBtn = el("button", { type: "button", class: "btn btn-load-demo", text: "Load Testing File" });
+  const demoBtn = el("button", { type: "button", class: "btn btn--primary btn-load-demo", text: "Load Testing File" });
   demoBtn.addEventListener("click", () => {
     error.hidden = true;
     dispatchLoad(handlers, TESTING_FILE_CSV, section);
@@ -89,24 +89,6 @@ export function render(container, state, handlers) {
   });
   panel.appendChild(form);
   section.appendChild(panel);
-
-  const seedMeta = Array.isArray(state && state.seedExtractMeta) ? state.seedExtractMeta : [];
-  const seedExtracts = state && state.seedExtracts && typeof state.seedExtracts === "object" ? state.seedExtracts : {};
-  if (seedMeta.length > 0) {
-    const sample = el("details", { class: "sample-data" });
-    sample.appendChild(el("summary", { text: "No file handy? Try the built-in sample data" }));
-    const list = el("div", { class: "sample-buttons" });
-    for (const meta of seedMeta) {
-      if (!meta || !meta.id) continue;
-      const csvText = seedExtracts[meta.id];
-      const btn = el("button", { type: "button", class: "btn btn-load-seed", text: "Load " + (meta.label || meta.id) });
-      btn.disabled = !(typeof csvText === "string" && csvText.length > 0);
-      btn.addEventListener("click", () => { runNineColumn(handlers, meta.id, csvText, section); });
-      list.appendChild(btn);
-    }
-    sample.appendChild(list);
-    section.appendChild(sample);
-  }
 
   if (lastLoad && lastLoad.result) section.appendChild(buildSummary(lastLoad.title, lastLoad.result));
   container.appendChild(section);

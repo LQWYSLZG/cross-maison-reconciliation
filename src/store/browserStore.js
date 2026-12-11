@@ -38,6 +38,7 @@ export const KEYS = Object.freeze({
   auditTrail: "p2p.auditTrail.v1",
   runCounter: "p2p.runCounter.v1",
   meta: "p2p.meta.v1",
+  agentLog: "p2p.agentLog.v1",
 });
 
 /**
@@ -276,6 +277,7 @@ export function seedIfEmpty(seedData = {}) {
   save(KEYS.exceptionQueue, seedData.exceptionQueue ?? []);
   save(KEYS.consolidated, seedData.consolidated ?? []);
   save(KEYS.auditTrail, seedData.auditTrail ?? []);
+  save(KEYS.agentLog, seedData.agentLog ?? []);
   save(KEYS.runCounter, seedData.runCounter ?? 0);
   // Write meta LAST so isFirstLoad() only flips to false once seeding is
   // complete; if an earlier write degraded the backend, meta still lands.
